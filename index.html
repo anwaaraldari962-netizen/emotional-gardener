@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Emotional Gardner — Journal</title>
+  <meta name="description" content="A gentle daily journal for teachers to track emotions, reflect, and grow." />
+  <!-- React & Babel (CDN) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Noto Sans",Cantarell,"Helvetica Neue",Arial}
+  .container{max-width:72rem;margin:0 auto;padding:1rem}
+  .header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.85);backdrop-filter:saturate(1.2) blur(8px);border-bottom:1px solid #e5e7eb}
+  .brand{display:flex;align-items:center;gap:.75rem}
+  .logo{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:14px;background:#059669;color:#fff;font-size:20px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+  .nav{display:flex;gap:.5rem;align-items:center}
+  .btn{border:1px solid #e5e7eb;background:#fff;border-radius:12px;padding:.5rem .9rem;font-weight:600;cursor:pointer}
+  .btn-primary{background:#059669;color:#fff;border-color:#047857}
+  .btn-secondary{background:#10b9811a;color:#065f46;border-color:#a7f3d0}
+  .grid{display:grid;gap:1.25rem}
+  @media(min-width:1024px){.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .card{background:rgba(255,255,255,.85);border:1px solid #e5e7eb;border-radius:24px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .title{font-weight:700;margin:0 0 .5rem}
+  .muted{color:#6b7280}
+  .chip{display:inline-flex;align-items:center;gap:.5rem;background:#f3f4f6;border-radius:9999px;padding:.35rem .6rem;font-size:.875rem;margin-right:.35rem;margin-top:.35rem}
+  .range{width:100%}
+  .list{max-height:14rem;overflow:auto}
+  .bar-wrap{width:100%;height:12px;background:#f3f4f6;border-radius:9999px;overflow:hidden}
+  .bar{height:100%;background:#10b981}
+  .footer{color:#6b7280;text-align:center;padding:2rem 0}
+  .tag{background:#d1fae5;color:#064e3b;border-radius:9999px;padding:.1rem .5rem;font-size:.75rem;margin-right:.25rem}
+  .text-right{text-align:right}
+  </style>
+</head>
+<body style="background:linear-gradient(135deg,#ecfdf5,#ffffff,#ecfeff)">
+  <header class="header">
+    <div class="container" style="display:flex;justify-content:space-between;align-items:center;gap:1rem">
+      <div class="brand">
+        <span class="logo">🌿</span>
+        <div>
+          <div style="font-weight:800">Emotional Gardner — Journal</div>
+          <div class="muted" style="font-size:.875rem">Feel • Reflect • Grow</div>
+        </div>
+      </div>
+      <div class="nav">
+        <input id="dateInput" type="date" class="btn" />
+        <button class="btn" data-tab="dashboard">Dashboard</button>
+        <button class="btn" data-tab="journal">Journal</button>
+        <button class="btn" data-tab="report">Report</button>
+      </div>
+    </div>
+  </header>
+  <main class="container" id="root"></main>
+  <footer class="footer">Emotional Gardner • Feel • Reflect • Grow</footer>
+
+  <script type="text/babel">
+  const {useState, useMemo, useEffect} = React;
+
+  function App(){
+    const [tab,setTab]=useState("dashboard");
+    const [date,setDate]=useState(new Date().toISOString().slice(0,10));
+    const [mood,setMood]=useState(loadLS("eg_mood","neutral"));
+    const [anxiety,setAnxiety]=useState(Number(loadLS("eg_anxiety",3)));
+    const [motivation,setMotivation]=useState(Number(loadLS("eg_motivation",6)));
+    const [entry,setEntry]=useState("");
+    const [tags,setTags]=useState("");
+    const [history,setHistory]=useState(loadLS("eg_history",[]));
+    const [hackSearch,setHackSearch]=useState("");
+
+    const defaultHacks=[
+      {id:uid(),title:"4-4-4 Breathing",body:"Inhale 4s, hold 4s, exhale 4s before responding."},
+      {id:uid(),title:"2-Minute Pause",body:"Step away for 1–2 minutes to reset, then decide."},
+      {id:uid(),title:"Reframe the Moment",body:"Turn it into a learning question: what do we need now?"},
+      {id:uid(),title:"Calm Body Language",body:"Lower voice, hands down, keep respectful distance."},
+      {id:uid(),title:"Gratitude Snapshot",body:"Write three small wins from today."},
+    ];
+    const [hacks,setHacks]=useState(loadLS("eg_hacks",defaultHacks));
+
+    const filteredHacks=useMemo(()=>hacks.filter(h=>(h.title+" "+h.body).toLowerCase().includes(hackSearch.toLowerCase())),[hacks,hackSearch]);
+
+    useEffect(()=>{saveLS("eg_mood",mood)},[mood]);
+    useEffect(()=>{saveLS("eg_anxiety",anxiety)},[anxiety]);
+    useEffect(()=>{saveLS("eg_motivation",motivation)},[motivation]);
+    useEffect(()=>{saveLS("eg_hacks",hacks)},[hacks]);
+    useEffect(()=>{saveLS("eg_history",history)},[history]);
+
+    useEffect(()=>{
+      const today=history.find(h=>h.date===date);
+      setEntry(today?today.text:"");
+      setTags(today?(today.tags||[]).join(", "):"");
+    },[date,history]);
+
+    useEffect(()=>{
+      const dateInput=document.getElementById("dateInput");
+      if(dateInput){dateInput.value=date; dateInput.onchange=(e)=>setDate(e.target.value);}
+      document.querySelectorAll("[data-tab]").forEach(btn=>btn.onclick=()=>setTab(btn.getAttribute("data-tab")));
+      console.assert(scaleFace(2,"negative")==="🙂" && scaleFace(9,"negative")==="😣","Anxiety mapping ok");
+    },[]);
+
+    const saveEntry=()=>{
+      if(!entry.trim() && !tags.trim()) return;
+      const tagArr=tags.split(",").map(t=>t.trim()).filter(Boolean);
+      const rec={id:uid(),date,mood,anxiety,motivation,text:entry.trim(),tags:tagArr};
+      const others=history.filter(h=>h.date!==date);
+      const next=[rec,...others].sort((a,b)=>b.date.localeCompare(a.date));
+      setHistory(next);
+    };
+
+    const deleteEntry=(id)=>setHistory(history.filter(h=>h.id!==id));
+
+    const exportJSON=()=>{
+      const blob=new Blob([JSON.stringify({history,hacks},null,2)],{type:"application/json"});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a"); a.href=url; a.download=`emotional_gardner_${new Date().toISOString().slice(0,10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    };
+    const importJSON=async(file)=>{
+      if(!file) return;
+      try{ const data=JSON.parse(await file.text()); if(Array.isArray(data.history)) setHistory(data.history); if(Array.isArray(data.hacks)) setHacks(data.hacks); }
+      catch(e){ alert("Import failed. Please upload a valid backup file."); }
+    };
+
+    const todayStats=useMemo(()=>({entries:history.length,avgAnxiety:avg(history.map(h=>h.anxiety)),avgMotivation:avg(history.map(h=>h.motivation))}),[history]);
+
+    const nowMonth=(new Date().toISOString().slice(0,7));
+    const prevMonth=(()=>{const d=new Date(); d.setMonth(d.getMonth()-1); return d.toISOString().slice(0,7)})();
+    const monthEntries=history.filter(h=>h.date.startsWith(nowMonth));
+    const prevEntries=history.filter(h=>h.date.startsWith(prevMonth));
+    const monthStats=summarizeMonth(monthEntries);
+    const prevStats=summarizeMonth(prevEntries);
+
+    return (
+      <div>
+        {tab==="dashboard" && (
+          <div className="grid grid-3">
+            <div className="card">
+              <h2 className="title">Welcome, Teacher 🌿</h2>
+              <p className="muted">You’ve embarked on a noble journey. Your emotions are natural in this profession. Use this space to pause, reflect, and grow—one small note each day.</p>
+            </div>
+
+            <div className="card">
+              <h3 className="title">How do I feel today?</h3>
+              <div style={{display:"flex",gap:".5rem",alignItems:"center"}}>
+                <MoodBtn value="happy" label="Happy" active={mood} onClick={setMood} />
+                <MoodBtn value="neutral" label="Neutral" active={mood} onClick={setMood} />
+                <MoodBtn value="sad" label="Worried/Sad" active={mood} onClick={setMood} />
+              </div>
+              <div style={{marginTop:"10px"}}>
+                <Scale label="Anxiety level" value={anxiety} setValue={setAnxiety} polarity="negative" />
+                <div style={{height:"8px"}}></div>
+                <Scale label="Motivation level" value={motivation} setValue={setMotivation} polarity="positive" />
+              </div>
+              <div style={{marginTop:"10px"}}>
+                <span className="chip">Entries <b>{todayStats.entries}</b></span>
+                <span className="chip">Avg. Anxiety <b>{todayStats.avgAnxiety}</b></span>
+                <span className="chip">Avg. Motivation <b>{todayStats.avgMotivation}</b></span>
+              </div>
+            </div>
+
+            <div className="card">
+              <h3 className="title">Quick note for today</h3>
+              <textarea value={entry} onChange={e=>setEntry(e.target.value)} placeholder="Write a short incident or feeling you experienced today…" style="width:100%;height:10rem;border:1px solid #e5e7eb;border-radius:12px;padding:.75rem"></textarea>
+              <div style="height:8px"></div>
+              <input value={tags} onChange={e=>setTags(e.target.value)} placeholder="Tags separated by commas (e.g., Grade 6, noise, success)" class="btn" style="width:100%" />
+              <div style="height:8px"></div>
+              <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                <button class="btn btn-primary" onClick={saveEntry}>Save today</button>
+                <label class="btn">
+                  📂 Upload My Previous Data
+                  <input type="file" accept="application/json" style="display:none" onchange="window.__upload && window.__upload(event)" />
+                </label>
+                <button class="btn" onClick={exportJSON}>💾 Download My Journal Backup</button>
+              </div>
+              <hr style="margin:12px 0" />
+              <h4 className="title" style={{fontSize:"1rem"}}>History</h4>
+              <div className="list">
+                {history.map(h=>(
+                  <div key={h.id} className="card" style={{padding:"12px",marginBottom:"8px"}}>
+                    <div style={{fontWeight:700}}>{fmtDate(h.date)} • {moodIcon(h.mood)} • Anxiety {h.anxiety}/10 • Motivation {h.motivation}/10</div>
+                    <div className="muted" style={{whiteSpace:"pre-wrap"}}>{h.text}</div>
+                    <div style={{marginTop:"6px"}}>{(h.tags||[]).map(t=>(<span className="tag" key={t}>#{t}</span>))}</div>
+                    <div className="text-right"><button className="btn" onClick={()=>deleteEntry(h.id)} style={{fontSize:'.8rem'}}>Delete</button></div>
+                  </div>
+                ))}
+                {!history.length && <div className="muted">No entries yet. Write your first note for today.</div>}
+              </div>
+            </div>
+
+            <div className="card" style={{gridColumn:"1 / -1"}}>
+              <h3 className="title">Teacher Hacks</h3>
+              <input className="btn" style="width:100%" placeholder="Search a strategy…" value={hackSearch} onChange={e=>setHackSearch(e.target.value)} />
+              <div className="list" style={{marginTop:"8px"}}>
+                {filteredHacks.map(h=>(
+                  <div key={h.id} className="card" style={{padding:"12px",marginBottom:"8px"}}>
+                    <div style={{fontWeight:700,color:'#065f46'}}>{h.title}</div>
+                    <div className="muted" style={{fontSize:'.9rem'}}>{h.body}</div>
+                  </div>
+                ))}
+                {!filteredHacks.length && <div className="muted">No matching results.</div>}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab==="journal" && (
+          <div className="grid grid-2">
+            <div className="card">
+              <h3 className="title">Journal page</h3>
+              <p className="muted">Describe your situation in detail: what did you feel, what did you do, and what will you try next?</p>
+              <textarea value={entry} onChange={e=>setEntry(e.target.value)} placeholder="Detailed reflection…" style="width:100%;height:22rem;border:1px solid #e5e7eb;border-radius:12px;padding:1rem;margin-top:.75rem"></textarea>
+              <div style="height:8px"></div>
+              <input value={tags} onChange={e=>setTags(e.target.value)} placeholder="Tags separated by commas (e.g., classroom mgmt, empathy, breath)" class="btn" style="width:100%" />
+              <div style="height:8px"></div>
+              <button class="btn btn-primary" onClick={saveEntry}>Save</button>
+            </div>
+            <div className="card">
+              <h3 className="title">Quick statistics</h3>
+              <ul>
+                <li>Total entries: <b>{history.length}</b></li>
+                <li>Average anxiety: <b>{avg(history.map(h=>h.anxiety))}</b> / 10</li>
+                <li>Average motivation: <b>{avg(history.map(h=>h.motivation))}</b> / 10</li>
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {tab==="report" && (
+          <div className="grid">
+            <div className="card">
+              <h3 className="title">Monthly Report</h3>
+              <div className="muted">Period: {nowMonth} (vs {prevMonth})</div>
+              <div className="grid grid-3" style={{marginTop:'10px'}}>
+                <Stat label="Reflections" value={monthStats.entries} />
+                <Stat label="Avg. Anxiety" value={monthStats.avgAnxiety} />
+                <Stat label="Avg. Motivation" value={monthStats.avgMotivation} />
+              </div>
+              <div className="grid grid-2" style={{marginTop:'10px'}}>
+                <div className="card">
+                  <div className="title">Mood distribution</div>
+                  <Bar label="Happy" value={monthStats.moodCounts.happy} max={monthStats.maxMood} />
+                  <Bar label="Neutral" value={monthStats.moodCounts.neutral} max={monthStats.maxMood} />
+                  <Bar label="Sad/Worried" value={monthStats.moodCounts.sad} max={monthStats.maxMood} />
+                </div>
+                <div className="card">
+                  <div className="title">Top tags</div>
+                  {monthStats.topTags.length? (
+                    <ul>
+                      {monthStats.topTags.map(t=>(<li key={t.tag} style={{display:'flex',justifyContent:'space-between'}}><span>#{t.tag}</span><span className="muted">{t.count}</span></li>))}
+                    </ul>
+                  ):<div className="muted">No tags this month yet.</div>}
+                </div>
+              </div>
+              <div className="card" style={{marginTop:'10px'}}>
+                <div className="title">Analysis</div>
+                <ul>
+                  <li>Compared to {prevMonth}, anxiety is {trendWord(monthStats.avgAnxiety, prevStats.avgAnxiety, "higher", "lower")} ({diffFmt(monthStats.avgAnxiety, prevStats.avgAnxiety)}).</li>
+                  <li>Motivation is {trendWord(monthStats.avgMotivation, prevStats.avgMotivation, "higher", "lower")} ({diffFmt(monthStats.avgMotivation, prevStats.avgMotivation)}).</li>
+                  <li>Most frequent mood: <b>{monthStats.dominantMood || "—"}</b>.</li>
+                  <li>Reflection streak this month: <b>{monthStats.longestStreak}</b> day(s). Current streak: <b>{monthStats.currentStreak}</b> day(s).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function MoodBtn({value,label,active,onClick}){
+    const emoji=value==="happy"?"😊":value==="neutral"?"😐":"😟";
+    return <button className={"btn"} style={{fontSize:"1.5rem",borderColor:active===value?"#047857":"#e5e7eb",background:active===value?"#059669":"#fff",color:active===value?"#fff":"#111"}} onClick={()=>onClick(value)} title={label} aria-label={label}>{emoji}</button>;
+  }
+  function scaleFace(value,polarity="positive"){ if(polarity==="negative") return value<=3?"🙂":value<=7?"😐":"😣"; return value<=3?"😣":value<=7?"😐":"🙂"; }
+  function Scale({label,value,setValue,polarity="positive"}){
+    return (<div>
+      <div style={{display:"flex",justifyContent:"space-between"}}><span className="muted">{label}: <b>{value}</b> / 10</span><span style={{fontSize:"1.4rem"}}>{scaleFace(value,polarity)}</span></div>
+      <input className="range" type="range" min="0" max="10" value={value} onChange={e=>setValue(Number(e.target.value))} />
+    </div>);
+  }
+  function Stat({label,value}){ return (<div className="card"><div className="muted" style={{fontSize:'.8rem'}}>{label}</div><div style={{fontWeight:800,fontSize:'1.25rem'}}>{Number.isFinite(value)?value:'—'}</div></div>); }
+  function Bar({label,value,max}){ const width=max?Math.round((value/max)*100):0; return (<div style={{marginBottom:'8px'}}><div style={{display:'flex',justifyContent:'space-between',fontSize:'.9rem',marginBottom:'4px'}}><span>{label}</span><span className="muted">{value}</span></div><div className="bar-wrap"><div className="bar" style={{width:width+'%'}}></div></div></div>); }
+
+  // utils
+  function loadLS(k,f){ try{const r=localStorage.getItem(k); return r?JSON.parse(r):f;}catch{return f;} }
+  function saveLS(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch{} }
+  function uid(){ return Math.random().toString(36).slice(2)+Date.now().toString(36).slice(2); }
+  function avg(arr){ if(!arr.length) return 0; const n=arr.reduce((a,b)=>a+b,0)/arr.length; return Math.round(n*10)/10; }
+  function fmtDate(d){ try{const [y,m,dd]=d.split('-'); return `${m}/${dd}/${y}` }catch{return d} }
+  function moodIcon(m){ return m==="happy"?"😊":m==="neutral"?"😐":"😟" }
+  function summarizeMonth(entries){
+    const e=[...entries].sort((a,b)=>a.date.localeCompare(b.date));
+    const setDays=new Set(e.map(x=>x.date));
+    const streaks=computeStreaks([...setDays].sort());
+    const moodCounts={happy:0,neutral:0,sad:0};
+    const tagCounts=new Map(); let sumA=0,sumM=0;
+    for(const x of e){ if(moodCounts[x.mood]!==undefined) moodCounts[x.mood]++; (x.tags||[]).forEach(t=>{if(!t)return; tagCounts.set(t,(tagCounts.get(t)||0)+1);}); sumA+=Number(x.anxiety||0); sumM+=Number(x.motivation||0); }
+    const n=e.length; const avgAnxiety=n?Math.round((sumA/n)*10)/10:0; const avgMotivation=n?Math.round((sumM/n)*10)/10:0;
+    const maxMood=Math.max(moodCounts.happy,moodCounts.neutral,moodCounts.sad,1);
+    const topTags=[...tagCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([tag,count])=>({tag,count}));
+    const dominantMood=Object.entries(moodCounts).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+    return {entries:n,avgAnxiety,avgMotivation,moodCounts,maxMood,topTags,dominantMood,longestStreak:streaks.longest,currentStreak:streaks.current};
+  }
+  function computeStreaks(days){ let longest=0,current=0,prev=null; for(const d of days){ if(!prev){current=1; longest=1; prev=d; continue;} const d1=new Date(prev), d2=new Date(d); const diff=(d2-d1)/(1000*60*60*24); if(diff===1){current+=1}else if(diff>1){current=1} if(current>longest)longest=current; prev=d;} return {longest,current}; }
+  function trendWord(curr, prev, upWord, downWord){ if(!isFinite(curr)||!isFinite(prev)) return "no data"; if(Math.abs(curr-prev)<.1) return "stable"; return curr>prev?upWord:downWord; }
+  function diffFmt(curr, prev){ if(!isFinite(curr)||!isFinite(prev)) return "—"; const d=Math.round((curr-prev)*10)/10; return d===0? "±0" : (d>0?`+${d}`:`${d}`); }
+
+  // wire up file input to import
+  window.__upload = (e)=>{
+    const file=e.target.files && e.target.files[0];
+    // find React component state setter by dispatching a custom event
+    document.dispatchEvent(new CustomEvent('eg-upload',{detail:file}))
+  };
+
+  // Simple portal to pass file into component
+  function Uploader({onFile}){
+    useEffect(()=>{
+      const handler=(ev)=> onFile && onFile(ev.detail);
+      document.addEventListener('eg-upload',handler);
+      return ()=>document.removeEventListener('eg-upload',handler);
+    },[onFile]);
+    return null;
+  }
+
+  function Root(){
+    const [file,setFile]=React.useState(null);
+    return (<>
+      <Uploader onFile={(f)=>setFile(f)} />
+      <App key={file? file.name+file.size : 'app'} />
+    </>);
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(<Root/>);
+  </script>
+</body>
+</html>
